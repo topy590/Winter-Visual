@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "wintervisual",
+  "version": "${version}",
+  "name": "Winter Visual",
+  "description": "Winter Visual HUD and ClickGUI for Fabric 26.3.",
+  "authors": [
+    "topy590"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.wintervisual.WinterVisualMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
