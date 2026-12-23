@@ -412,4 +412,140 @@ public class WinterVisualMod implements ClientModInitializer {
             if (inBox(mx, my, col1X + 8, leftBotY + 52, colW - 16, 14)) { State.trajectories = !State.trajectories; return true; }
 
             // Card 3: Render ESP
-            if (inBox(mx, my, col2X + colW - 36, topY + 5, 28, 14)) { State.renderEsp = !Sta
+            if (inBox(mx, my, col2X + colW - 36, topY + 5, 28, 14)) { State.renderEsp = !State.shadowOutline; return true; }
+            if (inBox(mx, my, col1X + 8, leftBotY + 36, colW - 16, 14)) { State.glowModule = !State.glowModule; return true; }
+            if (inBox(mx, my, col1X + 8, leftBotY + 52, colW - 16, 14)) { State.trajectories = !State.trajectories; return true; }
+
+            // Card 3: Render ESP
+            if (inBox(mx, my, col2X + colW - 36, topY + 5, 28, 14)) { State.renderEsp = !State.renderEsp; return true; }
+            if (inBox(mx, my, col2X + 8, topY + 24, colW - 16, 14)) { State.playerEsp = !State.playerEsp; return true; }
+            if (inBox(mx, my, col2X + 8, topY + 40, colW - 16, 14)) { State.armorEsp = !State.armorEsp; return true; }
+            if (inBox(mx, my, col2X + 8, topY + 56, colW - 16, 14)) { State.tracers = !State.tracers; return true; }
+            if (inBox(mx, my, col2X + colW - 62, topY + 72, 52, 14)) {
+                State.espModeIndex = (State.espModeIndex + 1) % State.ESP_MODES.length;
+                return true;
+            }
+            for (int i = 0; i < State.PALETTE.length; i++) {
+                if (inBox(mx, my, col2X + 10 + i * 16, topY + 94, 12, 12)) {
+                    State.espColorIndex = i;
+                    return true;
+                }
+            }
+            if (inBox(mx, my, col2X + 10, topY + 120, colW - 20, 14)) {
+                draggingSlider = 2;
+                updateSlider(mx);
+                return true;
+            }
+            if (inBox(mx, my, col2X + 10, topY + 144, colW - 20, 14)) {
+                draggingSlider = 3;
+                updateSlider(mx);
+                return true;
+            }
+
+            // Card 4: Target HUD
+            int rightBotY = topY + 176;
+            if (inBox(mx, my, col2X + colW - 36, rightBotY + 5, 28, 14)) { State.targetHud = !State.targetHud; return true; }
+            if (inBox(mx, my, col2X + 8, rightBotY + 22, colW - 16, 14)) { State.thShowHealth = !State.thShowHealth; return true; }
+            if (inBox(mx, my, col2X + 8, rightBotY + 36, colW - 16, 14)) { State.thShowArmor = !State.thShowArmor; return true; }
+            if (inBox(mx, my, col2X + 8, rightBotY + 50, colW - 16, 14)) { State.thShowEffects = !State.thShowEffects; return true; }
+            if (inBox(mx, my, col2X + 10, rightBotY + 72, colW - 20, 14)) {
+                draggingSlider = 4;
+                updateSlider(mx);
+                return true;
+            }
+
+            return false;
+        }
+
+        private void updateSlider(double mx) {
+            int cx = winX() + SIDEBAR_W + 12;
+            int colW = 176;
+            int barX = (draggingSlider == 1) ? (cx + 10) : (cx + colW + 20);
+            int barW = colW - 20;
+            float ratio = (float) Math.max(0.0, Math.min(1.0, (mx - barX) / barW));
+
+            if (draggingSlider == 1) {
+                State.ptDistance = 16f + ratio * 112f;
+            } else if (draggingSlider == 2) {
+                State.espOpacity = 0.2f + ratio * 0.8f;
+            } else if (draggingSlider == 3) {
+                State.espDistance = 16f + ratio * 112f;
+            } else if (draggingSlider == 4) {
+                State.hudScale = 0.75f + ratio * 0.75f;
+            }
+        }
+
+        private boolean inBox(double mx, double my, int x, int y, int w, int h) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
+    // =========================================================================
+    // IN-GAME HUD RENDERER
+    // =========================================================================
+    public static final class HudRenderer {
+        private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+        private static final EquipmentSlot[] ARMOR_SLOTS = {
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+        };
+
+        public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.options.hideGui) return;
+            Font font = mc.font;
+
+            // Watermark pill
+            String time = LocalTime.now().format(TIME_FMT);
+            String info = "Winter Visual  |  " + State.getLmbCps() + ":" + State.getRmbCps() + " CPS  |  " + time;
+            int pillW = font.width(info) + 16;
+            UiDraw.drawGlassPanel(g, 8, 8, pillW, 18, Theme.WINDOW_BG, Theme.GLASS_BORDER);
+            g.drawString(font, info, 16, 13, Theme.TEXT_PRIMARY, false);
+
+            // Target HUD
+            if (!State.targetHud) return;
+            Player target = (mc.crosshairPickEntity instanceof Player p) ? p : null;
+            if (target == null && mc.screen instanceof WinterGuiScreen) {
+                target = mc.player;
+            }
+            if (target == null) return;
+
+            int screenW = mc.getWindow().getGuiScaledWidth();
+            int screenH = mc.getWindow().getGuiScaledHeight();
+            int boxW = 148;
+            int boxH = State.thShowArmor ? 48 : 30;
+            int x = screenW / 2 + 16;
+            int y = screenH / 2 + 16;
+
+            UiDraw.drawGlassPanel(g, x, y, boxW, boxH, Theme.WINDOW_BG, Theme.GLASS_BORDER);
+            g.drawString(font, target.getName().getString(), x + 8, y + 6, Theme.TEXT_PRIMARY, false);
+
+            if (State.thShowHealth) {
+                float hp = target.getHealth();
+                float maxHp = Math.max(1f, target.getMaxHealth());
+                float ratio = Math.max(0f, Math.min(1f, hp / maxHp));
+                String hpText = String.format("%.1f HP", hp);
+                g.drawString(font, hpText, x + boxW - font.width(hpText) - 8, y + 6,
+                        ratio < 0.3f ? Theme.HP_DANGER_RED : Theme.ACCENT_ICE, false);
+
+                int barX = x + 8;
+                int barY = y + 18;
+                int barW = boxW - 16;
+                g.fill(barX, barY, barX + barW, barY + 5, 0xFF1E293B);
+                g.fill(barX, barY, barX + Math.round(barW * ratio), barY + 5,
+                        ratio < 0.3f ? Theme.HP_DANGER_RED : Theme.ACCENT_BLUE);
+            }
+
+            if (State.thShowArmor) {
+                int ax = x + 8;
+                int ay = y + 27;
+                for (EquipmentSlot slot : ARMOR_SLOTS) {
+                    ItemStack stack = target.getItemBySlot(slot);
+                    if (!stack.isEmpty()) {
+                        g.renderItem(stack, ax, ay);
+                        ax += 18;
+                    }
+                }
+            }
+        }
+    }
+}
