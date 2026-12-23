@@ -3,14 +3,14 @@ package com.wintervisual;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -18,7 +18,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -32,17 +31,17 @@ public class WinterVisualMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        openGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.wintervisual.gui",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_RSHIFT,
                 KeyMapping.Category.MISC
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             State.updateCps(client);
             while (openGuiKey.consumeClick()) {
-                client.setScreen(new WinterGuiScreen());
+                client.gui.setScreen(new WinterGuiScreen());
             }
         });
 
@@ -143,21 +142,21 @@ public class WinterVisualMod implements ClientModInitializer {
     // SAFE GLASS UI RENDER HELPERS
     // =========================================================================
     public static final class UiDraw {
-        public static void drawGlassPanel(GuiGraphics g, int x, int y, int w, int h, int bg, int border) {
+        public static void drawGlassPanel(GuiGraphicsExtractor g, int x, int y, int w, int h, int bg, int border) {
             g.fill(x + 2, y + 2, x + w + 2, y + h + 2, 0x3A000000);
             g.fill(x, y, x + w, y + h, bg);
             g.fill(x + 1, y + 1, x + w - 1, y + Math.min(h / 3, 18), Theme.GLASS_TOP);
             drawBorder(g, x, y, w, h, border);
         }
 
-        public static void drawBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
+        public static void drawBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
             g.fill(x, y, x + w, y + 1, color);
             g.fill(x, y + h - 1, x + w, y + h, color);
             g.fill(x, y + 1, x + 1, y + h - 1, color);
             g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
         }
 
-        public static void drawToggle(GuiGraphics g, int x, int y, boolean enabled) {
+        public static void drawToggle(GuiGraphicsExtractor g, int x, int y, boolean enabled) {
             int trackColor = enabled ? Theme.ACCENT_BLUE : 0xFF334155;
             g.fill(x, y, x + 22, y + 10, trackColor);
             drawBorder(g, x, y, 22, 10, 0x33FFFFFF);
@@ -165,11 +164,11 @@ public class WinterVisualMod implements ClientModInitializer {
             g.fill(knobX, y + 2, knobX + 7, y + 8, 0xFFFFFFFF);
         }
 
-        public static void drawSlider(GuiGraphics g, Font font, int x, int y, int w, String label, String valueText, float ratio) {
+        public static void drawSlider(GuiGraphicsExtractor g, Font font, int x, int y, int w, String label, String valueText, float ratio) {
             float clamped = Math.max(0f, Math.min(1f, ratio));
-            g.drawString(font, label, x, y, Theme.TEXT_SECONDARY, false);
+            g.text(font, label, x, y, Theme.TEXT_SECONDARY, false);
             int valW = font.width(valueText);
-            g.drawString(font, valueText, x + w - valW, y, Theme.ACCENT_ICE, false);
+            g.text(font, valueText, x + w - valW, y, Theme.ACCENT_ICE, false);
 
             int barY = y + 11;
             g.fill(x, barY, x + w, barY + 4, 0xFF1E293B);
@@ -179,7 +178,7 @@ public class WinterVisualMod implements ClientModInitializer {
             g.fill(knobX, barY - 2, knobX + 4, barY + 6, 0xFFFFFFFF);
         }
 
-        public static void drawPalette(GuiGraphics g, int x, int y, int selectedIndex) {
+        public static void drawPalette(GuiGraphicsExtractor g, int x, int y, int selectedIndex) {
             for (int i = 0; i < State.PALETTE.length; i++) {
                 int sx = x + i * 16;
                 g.fill(sx, y, sx + 12, y + 12, State.PALETTE[i]);
@@ -219,7 +218,7 @@ public class WinterVisualMod implements ClientModInitializer {
         }
 
         @Override
-        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             g.fill(0, 0, this.width, this.height, Theme.SCREEN_DIM);
 
             int wx = winX();
@@ -231,8 +230,8 @@ public class WinterVisualMod implements ClientModInitializer {
 
             // Brand header
             g.fill(wx + 12, wy + 14, wx + 18, wy + 20, Theme.ACCENT_ICE);
-            g.drawString(this.font, "Winter Visual", wx + 23, wy + 13, Theme.TEXT_PRIMARY, false);
-            g.drawString(this.font, "v1.0", wx + 23, wy + 24, Theme.TEXT_MUTED, false);
+            g.text(this.font, "Winter Visual", wx + 23, wy + 13, Theme.TEXT_PRIMARY, false);
+            g.text(this.font, "v1.0", wx + 23, wy + 24, Theme.TEXT_MUTED, false);
 
             // Main categories
             int cy = wy + 44;
@@ -242,13 +241,13 @@ public class WinterVisualMod implements ClientModInitializer {
                     g.fill(wx + 8, cy - 2, wx + SIDEBAR_W - 8, cy + 13, 0x337DD3FC);
                     g.fill(wx + 8, cy - 2, wx + 10, cy + 13, Theme.ACCENT_ICE);
                 }
-                g.drawString(this.font, cat, wx + 16, cy + 2, active ? Theme.TEXT_PRIMARY : Theme.TEXT_SECONDARY, false);
+                g.text(this.font, cat, wx + 16, cy + 2, active ? Theme.TEXT_PRIMARY : Theme.TEXT_SECONDARY, false);
                 cy += 18;
             }
 
             // Secondary categories
             cy += 8;
-            g.drawString(this.font, "WORKSPACE", wx + 14, cy, Theme.TEXT_MUTED, false);
+            g.text(this.font, "WORKSPACE", wx + 14, cy, Theme.TEXT_MUTED, false);
             cy += 14;
             for (String cat : myCategories) {
                 boolean active = cat.equals(State.selectedCategory);
@@ -256,14 +255,14 @@ public class WinterVisualMod implements ClientModInitializer {
                     g.fill(wx + 8, cy - 2, wx + SIDEBAR_W - 8, cy + 13, 0x337DD3FC);
                     g.fill(wx + 8, cy - 2, wx + 10, cy + 13, Theme.ACCENT_ICE);
                 }
-                g.drawString(this.font, cat, wx + 16, cy + 2, active ? Theme.TEXT_PRIMARY : Theme.TEXT_SECONDARY, false);
+                g.text(this.font, cat, wx + 16, cy + 2, active ? Theme.TEXT_PRIMARY : Theme.TEXT_SECONDARY, false);
                 cy += 18;
             }
 
             // Content header
             int cx = wx + SIDEBAR_W + 12;
-            g.drawString(this.font, State.selectedCategory + " Modules", cx, wy + 14, Theme.TEXT_PRIMARY, false);
-            g.drawString(this.font, "Right Shift to toggle", wx + WIN_W - 115, wy + 14, Theme.TEXT_MUTED, false);
+            g.text(this.font, State.selectedCategory + " Modules", cx, wy + 14, Theme.TEXT_PRIMARY, false);
+            g.text(this.font, "Right Shift to toggle", wx + WIN_W - 115, wy + 14, Theme.TEXT_MUTED, false);
 
             // Cards layout (2 columns)
             int colW = 176;
@@ -280,7 +279,7 @@ public class WinterVisualMod implements ClientModInitializer {
             drawToggleRow(g, col1X, topY + 74, colW, "Highlight Chests", State.ptHighlightChests);
             drawToggleRow(g, col1X, topY + 90, colW, "Show Line", State.ptShowLine);
             drawToggleRow(g, col1X, topY + 106, colW, "Flying Only", State.ptFlyingOnly);
-            g.drawString(this.font, "Color", col1X + 10, topY + 124, Theme.TEXT_SECONDARY, false);
+            g.text(this.font, "Color", col1X + 10, topY + 124, Theme.TEXT_SECONDARY, false);
             UiDraw.drawPalette(g, col1X + 10, topY + 136, State.ptColorIndex);
             UiDraw.drawSlider(g, this.font, col1X + 10, topY + 156, colW - 20,
                     "Distance", Math.round(State.ptDistance) + "m", (State.ptDistance - 16f) / 112f);
@@ -288,7 +287,7 @@ public class WinterVisualMod implements ClientModInitializer {
             // Card 2: Extra Visuals (left bottom)
             int leftBotY = topY + 196;
             UiDraw.drawGlassPanel(g, col1X, leftBotY, colW, 70, Theme.CARD_BG, Theme.SUBTLE_BORDER);
-            g.drawString(this.font, "Extra Visuals", col1X + 10, leftBotY + 8, Theme.TEXT_PRIMARY, false);
+            g.text(this.font, "Extra Visuals", col1X + 10, leftBotY + 8, Theme.TEXT_PRIMARY, false);
             drawToggleRow(g, col1X, leftBotY + 22, colW, "Shadow Outline", State.shadowOutline);
             drawToggleRow(g, col1X, leftBotY + 38, colW, "Glow Module", State.glowModule);
             drawToggleRow(g, col1X, leftBotY + 54, colW, "Trajectories", State.trajectories);
@@ -299,11 +298,11 @@ public class WinterVisualMod implements ClientModInitializer {
             drawToggleRow(g, col2X, topY + 26, colW, "Player ESP", State.playerEsp);
             drawToggleRow(g, col2X, topY + 42, colW, "Armor ESP", State.armorEsp);
             drawToggleRow(g, col2X, topY + 58, colW, "Tracers", State.tracers);
-            g.drawString(this.font, "Mode", col2X + 10, topY + 75, Theme.TEXT_SECONDARY, false);
+            g.text(this.font, "Mode", col2X + 10, topY + 75, Theme.TEXT_SECONDARY, false);
             String modeName = State.ESP_MODES[State.espModeIndex];
             g.fill(col2X + colW - 62, topY + 72, col2X + colW - 10, topY + 86, 0x337DD3FC);
             UiDraw.drawBorder(g, col2X + colW - 62, topY + 72, 52, 14, Theme.GLASS_BORDER);
-            g.drawString(this.font, modeName, col2X + colW - 56, topY + 75, Theme.ACCENT_ICE, false);
+            g.text(this.font, modeName, col2X + colW - 56, topY + 75, Theme.ACCENT_ICE, false);
             UiDraw.drawPalette(g, col2X + 10, topY + 94, State.espColorIndex);
             UiDraw.drawSlider(g, this.font, col2X + 10, topY + 114, colW - 20,
                     "Opacity", Math.round(State.espOpacity * 100) + "%", (State.espOpacity - 0.2f) / 0.8f);
@@ -320,23 +319,23 @@ public class WinterVisualMod implements ClientModInitializer {
             UiDraw.drawSlider(g, this.font, col2X + 10, rightBotY + 66, colW - 20,
                     "HUD Scale", String.format("%.2fx", State.hudScale), (State.hudScale - 0.75f) / 0.75f);
 
-            super.render(g, mouseX, mouseY, partialTick);
+            super.extractRenderState(g, mouseX, mouseY, partialTick);
         }
 
-        private void drawCardHeader(GuiGraphics g, int x, int y, int w, String title, boolean enabled) {
-            g.drawString(this.font, title, x + 10, y + 8, Theme.TEXT_PRIMARY, false);
+        private void drawCardHeader(GuiGraphicsExtractor g, int x, int y, int w, String title, boolean enabled) {
+            g.text(this.font, title, x + 10, y + 8, Theme.TEXT_PRIMARY, false);
             UiDraw.drawToggle(g, x + w - 32, y + 7, enabled);
             g.fill(x + 8, y + 21, x + w - 8, y + 22, Theme.SUBTLE_BORDER);
         }
 
-        private void drawToggleRow(GuiGraphics g, int x, int y, int w, String label, boolean enabled) {
-            g.drawString(this.font, label, x + 10, y + 1, Theme.TEXT_SECONDARY, false);
+        private void drawToggleRow(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean enabled) {
+            g.text(this.font, label, x + 10, y + 1, Theme.TEXT_SECONDARY, false);
             UiDraw.drawToggle(g, x + w - 32, y, enabled);
         }
 
         @Override
         public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-            if (event.button() == 0 && handleClick(event.x(), event.y())) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && handleClick(event.x(), event.y())) {
                 return true;
             }
             return super.mouseClicked(event, isDoubleClick);
@@ -412,11 +411,6 @@ public class WinterVisualMod implements ClientModInitializer {
             if (inBox(mx, my, col1X + 8, leftBotY + 52, colW - 16, 14)) { State.trajectories = !State.trajectories; return true; }
 
             // Card 3: Render ESP
-            if (inBox(mx, my, col2X + colW - 36, topY + 5, 28, 14)) { State.renderEsp = !State.shadowOutline; return true; }
-            if (inBox(mx, my, col1X + 8, leftBotY + 36, colW - 16, 14)) { State.glowModule = !State.glowModule; return true; }
-            if (inBox(mx, my, col1X + 8, leftBotY + 52, colW - 16, 14)) { State.trajectories = !State.trajectories; return true; }
-
-            // Card 3: Render ESP
             if (inBox(mx, my, col2X + colW - 36, topY + 5, 28, 14)) { State.renderEsp = !State.renderEsp; return true; }
             if (inBox(mx, my, col2X + 8, topY + 24, colW - 16, 14)) { State.playerEsp = !State.playerEsp; return true; }
             if (inBox(mx, my, col2X + 8, topY + 40, colW - 16, 14)) { State.armorEsp = !State.armorEsp; return true; }
@@ -445,9 +439,9 @@ public class WinterVisualMod implements ClientModInitializer {
             // Card 4: Target HUD
             int rightBotY = topY + 176;
             if (inBox(mx, my, col2X + colW - 36, rightBotY + 5, 28, 14)) { State.targetHud = !State.targetHud; return true; }
-            if (inBox(mx, my, col2X + 8, rightBotY + 22, colW - 16, 14)) { State.thShowHealth = !State.thShowHealth; return true; }
-            if (inBox(mx, my, col2X + 8, rightBotY + 36, colW - 16, 14)) { State.thShowArmor = !State.thShowArmor; return true; }
-            if (inBox(mx, my, col2X + 8, rightBotY + 50, colW - 16, 14)) { State.thShowEffects = !State.thShowEffects; return true; }
+            if (inBox(mx, my, col2X + 8, rightBotY + 22, colW - 16, 13)) { State.thShowHealth = !State.thShowHealth; return true; }
+            if (inBox(mx, my, col2X + 8, rightBotY + 36, colW - 16, 13)) { State.thShowArmor = !State.thShowArmor; return true; }
+            if (inBox(mx, my, col2X + 8, rightBotY + 50, colW - 16, 13)) { State.thShowEffects = !State.thShowEffects; return true; }
             if (inBox(mx, my, col2X + 10, rightBotY + 72, colW - 20, 14)) {
                 draggingSlider = 4;
                 updateSlider(mx);
@@ -460,18 +454,15 @@ public class WinterVisualMod implements ClientModInitializer {
         private void updateSlider(double mx) {
             int cx = winX() + SIDEBAR_W + 12;
             int colW = 176;
-            int barX = (draggingSlider == 1) ? (cx + 10) : (cx + colW + 20);
-            int barW = colW - 20;
-            float ratio = (float) Math.max(0.0, Math.min(1.0, (mx - barX) / barW));
+            int sliderX = (draggingSlider == 1) ? (cx + 10) : (cx + colW + 20);
+            int sliderW = colW - 20;
+            float ratio = (float) Math.max(0.0, Math.min(1.0, (mx - sliderX) / sliderW));
 
-            if (draggingSlider == 1) {
-                State.ptDistance = 16f + ratio * 112f;
-            } else if (draggingSlider == 2) {
-                State.espOpacity = 0.2f + ratio * 0.8f;
-            } else if (draggingSlider == 3) {
-                State.espDistance = 16f + ratio * 112f;
-            } else if (draggingSlider == 4) {
-                State.hudScale = 0.75f + ratio * 0.75f;
+            switch (draggingSlider) {
+                case 1 -> State.ptDistance = 16f + ratio * 112f;
+                case 2 -> State.espOpacity = 0.2f + ratio * 0.8f;
+                case 3 -> State.espDistance = 16f + ratio * 112f;
+                case 4 -> State.hudScale = 0.75f + ratio * 0.75f;
             }
         }
 
@@ -489,60 +480,68 @@ public class WinterVisualMod implements ClientModInitializer {
                 EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
         };
 
-        public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
+        public static void render(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.options.hideGui) return;
+            if (mc.player == null || mc.gui.hud.isHidden()) return;
+
             Font font = mc.font;
 
-            // Watermark pill
-            String time = LocalTime.now().format(TIME_FMT);
-            String info = "Winter Visual  |  " + State.getLmbCps() + ":" + State.getRmbCps() + " CPS  |  " + time;
-            int pillW = font.width(info) + 16;
-            UiDraw.drawGlassPanel(g, 8, 8, pillW, 18, Theme.WINDOW_BG, Theme.GLASS_BORDER);
-            g.drawString(font, info, 16, 13, Theme.TEXT_PRIMARY, false);
+            // Watermark (top-left)
+            String watermark = "Winter Visual  |  " + mc.getFps() + " FPS  |  "
+                    + State.getLmbCps() + "/" + State.getRmbCps() + " CPS  |  "
+                    + LocalTime.now().format(TIME_FMT);
+            int wmW = font.width(watermark) + 18;
+            UiDraw.drawGlassPanel(g, 8, 8, wmW, 20, Theme.WINDOW_BG, Theme.GLASS_BORDER);
+            g.fill(9, 12, 11, 24, Theme.ACCENT_ICE);
+            g.text(font, watermark, 16, 14, Theme.TEXT_PRIMARY, false);
 
             // Target HUD
             if (!State.targetHud) return;
+
             Player target = (mc.crosshairPickEntity instanceof Player p) ? p : null;
-            if (target == null && mc.screen instanceof WinterGuiScreen) {
+            if (target == null && mc.gui.screen() instanceof WinterGuiScreen) {
                 target = mc.player;
             }
             if (target == null) return;
 
-            int screenW = mc.getWindow().getGuiScaledWidth();
-            int screenH = mc.getWindow().getGuiScaledHeight();
-            int boxW = 148;
-            int boxH = State.thShowArmor ? 48 : 30;
-            int x = screenW / 2 + 16;
-            int y = screenH / 2 + 16;
+            int boxW = 154;
+            int boxH = State.thShowArmor ? 56 : 38;
+            int bx = g.guiWidth() / 2 + 16;
+            int by = g.guiHeight() / 2 + 12;
 
-            UiDraw.drawGlassPanel(g, x, y, boxW, boxH, Theme.WINDOW_BG, Theme.GLASS_BORDER);
-            g.drawString(font, target.getName().getString(), x + 8, y + 6, Theme.TEXT_PRIMARY, false);
+            UiDraw.drawGlassPanel(g, bx, by, boxW, boxH, Theme.WINDOW_BG, Theme.GLASS_BORDER);
+            g.text(font, target.getName().getString(), bx + 8, by + 7, Theme.TEXT_PRIMARY, false);
+
+            if (State.thShowEffects) {
+                int fxCount = target.getActiveEffects().size();
+                String fxText = fxCount + " fx";
+                g.text(font, fxText, bx + boxW - font.width(fxText) - 8, by + 7, Theme.TEXT_MUTED, false);
+            }
 
             if (State.thShowHealth) {
-                float hp = target.getHealth();
+                float hp = Math.max(0f, target.getHealth());
                 float maxHp = Math.max(1f, target.getMaxHealth());
-                float ratio = Math.max(0f, Math.min(1f, hp / maxHp));
-                String hpText = String.format("%.1f HP", hp);
-                g.drawString(font, hpText, x + boxW - font.width(hpText) - 8, y + 6,
-                        ratio < 0.3f ? Theme.HP_DANGER_RED : Theme.ACCENT_ICE, false);
+                float ratio = Math.min(1f, hp / maxHp);
 
-                int barX = x + 8;
-                int barY = y + 18;
+                String hpText = String.format("%.1f HP", hp);
+                g.text(font, hpText, bx + 8, by + 19, Theme.ACCENT_ICE, false);
+
+                int barX = bx + 8;
+                int barY = by + 30;
                 int barW = boxW - 16;
                 g.fill(barX, barY, barX + barW, barY + 5, 0xFF1E293B);
-                g.fill(barX, barY, barX + Math.round(barW * ratio), barY + 5,
-                        ratio < 0.3f ? Theme.HP_DANGER_RED : Theme.ACCENT_BLUE);
+                int hpColor = (ratio < 0.35f) ? Theme.HP_DANGER_RED : Theme.ACCENT_ICE;
+                g.fill(barX, barY, barX + Math.round(barW * ratio), barY + 5, hpColor);
             }
 
             if (State.thShowArmor) {
-                int ax = x + 8;
-                int ay = y + 27;
+                int ix = bx + 8;
+                int iy = by + 38;
                 for (EquipmentSlot slot : ARMOR_SLOTS) {
                     ItemStack stack = target.getItemBySlot(slot);
                     if (!stack.isEmpty()) {
-                        g.renderItem(stack, ax, ay);
-                        ax += 18;
+                        g.item(stack, ix, iy);
+                        ix += 18;
                     }
                 }
             }
